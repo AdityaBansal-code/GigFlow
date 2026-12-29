@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -14,11 +15,15 @@ import Dashboard from './pages/Dashboard';
 import UserProfile from './pages/UserProfile';
 import EditProfile from './pages/EditProfile';
 import NotFound from './pages/NotFound';
+import { sanitizeAnalyticsEvent } from './utils/analytics.js';
 
 function App() {
   return (
     <BrowserRouter>
       <AuthInitializer />
+      {import.meta.env.PROD && (
+        <Analytics beforeSend={event => sanitizeAnalyticsEvent(event, window.location.origin)} />
+      )}
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
