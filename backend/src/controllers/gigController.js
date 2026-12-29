@@ -85,7 +85,7 @@ export const updateGig = asyncHandler(async (req, res) => {
   const updated = await Gig.findOneAndUpdate(
     { _id: id, ownerId: req.user._id, status: 'open' },
     { $set: fields, $inc: { revision: 1 } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).populate('ownerId', publicOwner);
   if (!updated) throw new ConflictError('This gig is no longer open');
   successResponse(res, 200, updated, 'Gig updated successfully');
@@ -100,7 +100,7 @@ export const deleteGig = asyncHandler(async (req, res) => {
     const updated = await Gig.findOneAndUpdate(
       { _id: id, ownerId: req.user._id, status: 'open' },
       { $set: { status: 'cancelled' }, $inc: { revision: 1 } },
-      { session, new: true }
+      { session, returnDocument: 'after' }
     );
     if (!updated) throw new ConflictError('Only open gigs can be cancelled');
     // Retain history (including withdrawn proposals) rather than orphaning bids.

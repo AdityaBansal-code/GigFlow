@@ -6,7 +6,7 @@ A small, full-stack freelance marketplace: publish a clear project brief, compar
 
 ## What to explore
 
-- Browse projects by category, experience level and budget; literal search and bounded pagination.
+- Browse projects by category, experience level and budget; literal search and bounded pagination (six projects per page).
 - Create a project with title, detailed brief, budget, category, level and deadline.
 - One account can act as both client and freelancer. Submit a proposal, review its status, or withdraw while pending.
 - The owner can compare proposals and hire exactly one freelancer. Remaining pending bids are rejected.
@@ -14,7 +14,7 @@ A small, full-stack freelance marketplace: publish a clear project brief, compar
 
 ## Local demo (no cloud database or account required)
 
-Requirements: recent Node.js LTS, npm, Docker Desktop/Engine with a running daemon. GigFlow needs a MongoDB replica set for transactions, even locally. Use the isolated loopback port **27019**.
+Requirements: Node.js 22 or 24, npm, Docker Desktop/Engine with a running daemon. GigFlow needs a MongoDB replica set for transactions, even locally. Use the isolated loopback port **27019**.
 
 Create a disposable MongoDB 7 replica set:
 
@@ -125,7 +125,7 @@ A focused portfolio marketplace, not a full payment or messaging platform. No mo
 
 ## Deployment readiness and evidence
 
-Local verification on MongoDB 7 (disposable replica set): 16 HTTP integration tests, 4 frontend utility tests, lint and production build passed. Additionally a temporary isolated Playwright harness passed 23 browser assertions with both direct API access and a same-origin development proxy, including create, hire, withdraw, cancellation, dashboard, login/reload/logout, mobile filter disclosure and responsive widths. These browser checks are local evidence; they are not a committed Playwright CI suite or a production test.
+Local verification on MongoDB 7 (disposable replica set): 20 HTTP integration tests, 4 frontend utility tests, lint and production build passed. Additionally a temporary isolated Playwright harness passed 23 browser assertions with both direct API access and a same-origin development proxy, including create, hire, withdraw, cancellation, dashboard, login/reload/logout, mobile filter disclosure and responsive widths. These browser checks are local evidence; they are not a committed Playwright CI suite or a production test.
 
 The public README frontend is https://trygigflow.vercel.app; its publicly served bundle references https://gigflow-n1mx.onrender.com, and both public API health and listings returned HTTP 200 at review. The local Vercel rewrite now targets this API. These URLs do not verify what database or secrets the deployed service uses.
 

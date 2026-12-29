@@ -22,7 +22,7 @@ export const createBid = asyncHandler(async (req, res) => {
     const open = await Gig.findOneAndUpdate(
       { _id: gigId, status: 'open' },
       { $inc: { revision: 1 } },
-      { session, new: true }
+      { session, returnDocument: 'after' }
     );
     if (!open) throw new ConflictError('Cannot bid on a gig that is not open');
     const [bid] = await Bid.create([{ gigId, freelancerId, message, price, status: 'pending' }], { session });
@@ -51,7 +51,7 @@ export const withdrawBid = asyncHandler(async (req, res) => {
   const withdrawn = await Bid.findOneAndUpdate(
     { _id: bidId, freelancerId, status: 'pending' },
     { $set: { status: 'withdrawn' } },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('freelancerId', 'name profilePhoto avgRating');
   if (!withdrawn) throw new ConflictError('Only a pending bid can be withdrawn');
   successResponse(res, 200, withdrawn, 'Bid withdrawn successfully');

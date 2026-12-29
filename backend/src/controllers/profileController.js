@@ -28,7 +28,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
   if (portfolio !== undefined) updateData.portfolio = portfolio;
 
   const user = await User.findByIdAndUpdate(userId, updateData, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   }).select('-password');
 

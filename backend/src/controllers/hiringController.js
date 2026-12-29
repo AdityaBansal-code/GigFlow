@@ -22,13 +22,13 @@ export const hireFreelancer = asyncHandler(async (req, res) => {
     const claimed = await Gig.findOneAndUpdate(
       { _id: gig._id, ownerId: req.user._id, status: 'open' },
       { $set: { status: 'assigned' }, $inc: { revision: 1 } },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
     if (!claimed) throw new ConflictError('This gig has already changed');
     const hired = await Bid.findOneAndUpdate(
       { _id: bid._id, gigId: gig._id, status: 'pending' },
       { $set: { status: 'hired' } },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
     if (!hired) throw new ConflictError('This bid is no longer pending');
     await Bid.updateMany(

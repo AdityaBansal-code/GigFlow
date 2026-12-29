@@ -7,7 +7,7 @@ export default function Header(){
   const { user,isAuthenticated,initialized,logoutUser,isLoading }=useAuthStore();
   const navigate=useNavigate(); const [error,setError]=useState('');
   const signOut=async()=>{setError('');try{await logoutUser();navigate('/gigs');}catch{setError('Sign out could not finish. Please retry.');}};
-  return <header className="site-header">
+  return <header className={isAuthenticated?"site-header":"site-header guest-header"}>
     <div className="shell header-inner">
       <Link to="/gigs" className="brand" aria-label="GigFlow marketplace"><span className="brand-mark"><svg viewBox="0 0 30 30" aria-hidden="true" fill="none"><path d="M7 19L15 11l8 8M7 12l8-8 8 8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>gig<span>flow.</span></span></Link>
       <nav aria-label="Main navigation" className="main-nav">
