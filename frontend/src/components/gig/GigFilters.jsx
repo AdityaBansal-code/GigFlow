@@ -1,41 +1,11 @@
-export default function GigFilters({ filters, onChange }) {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <select
-        value={filters.category}
-        onChange={(e) => onChange({ category: e.target.value })}
-        className="border border-black px-3 py-2 bg-white text-black"
-      >
-        <option value="">All Categories</option>
-        <option value="Web Dev">Web Dev</option>
-        <option value="Design">Design</option>
-        <option value="Writing">Writing</option>
-        <option value="Marketing">Marketing</option>
-        <option value="Data">Data</option>
-        <option value="Other">Other</option>
-      </select>
-
-      <select
-        value={filters.difficulty}
-        onChange={(e) => onChange({ difficulty: e.target.value })}
-        className="border border-black px-3 py-2 bg-white text-black"
-      >
-        <option value="">All Levels</option>
-        <option value="Basic">Basic</option>
-        <option value="Intermediate">Intermediate</option>
-        <option value="Advanced">Advanced</option>
-      </select>
-
-      <select
-        value={filters.sortBy}
-        onChange={(e) => onChange({ sortBy: e.target.value })}
-        className="border border-black px-3 py-2 bg-white text-black"
-      >
-        <option value="">Newest</option>
-        <option value="budgetAsc">Budget: Low to High</option>
-        <option value="budgetDesc">Budget: High to Low</option>
-        <option value="deadlineAsc">Deadline: Soonest</option>
-      </select>
-    </div>
-  );
+import Icon from '../common/Icon';
+const categories=[['','All categories'],['Web Dev','Web development'],['Design','Design'],['Writing','Writing'],['Marketing','Marketing'],['Data','Data'],['Other','Other']];
+const levels=[['','Any experience'],['Basic','Basic'],['Intermediate','Intermediate'],['Advanced','Advanced']];
+export default function GigFilters({filters,onChange,onReset,mobileOpen}){
+ return <aside id="project-filters" className={mobileOpen?"filter-panel mobile-open":"filter-panel"} aria-label="Project filters">
+  <div className="filter-heading"><h2><Icon name="sliders" size={18}/> Filters</h2><button type="button" className="text-link" onClick={onReset}>Reset</button></div>
+  <fieldset><legend>Category</legend>{categories.map(([val,label])=><label key={val} className={'filter-option '+(filters.category===val?'selected':'')}><input type="radio" name="category" checked={filters.category===val} onChange={()=>onChange({category:val})}/><span>{label}</span></label>)}</fieldset>
+  <fieldset><legend>Experience level</legend>{levels.map(([val,label])=><label key={val} className={'filter-option '+(filters.difficulty===val?'selected':'')}><input type="radio" name="difficulty" checked={filters.difficulty===val} onChange={()=>onChange({difficulty:val})}/><span>{label}</span></label>)}</fieldset>
+  <div className="filter-tip"><Icon name="briefcase" size={18}/><div><strong>Have a project?</strong><p>Publish a clear brief and invite proposals.</p></div></div>
+ </aside>;
 }

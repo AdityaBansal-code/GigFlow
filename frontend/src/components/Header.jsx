@@ -1,64 +1,30 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import useAuthStore from '../store/authStore';
-import Button from './common/Button';
-
-export default function Header() {
-  const { user, isAuthenticated, logoutUser } = useAuthStore();
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logoutUser();
-    navigate('/');
-  };
-
-  return (
-    <header className="bg-white border-b border-black">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <Link to="/" className="text-xl sm:text-2xl font-bold text-black hover:text-gray-600">
-            GigFlow
-          </Link>
-          
-          <nav className="flex flex-wrap items-center gap-2 sm:gap-4 justify-center">
-            <Link to="/gigs" className="text-sm sm:text-base text-black hover:text-gray-600 px-2 py-1 border-b border-transparent hover:border-black">
-              Browse Gigs
-            </Link>
-            
-            {isAuthenticated ? (
-              <>
-                <Link to="/dashboard" className="text-sm sm:text-base text-black hover:text-gray-600 px-2 py-1 border-b border-transparent hover:border-black">
-                  Dashboard
-                </Link>
-                <Link to="/gigs/new" className="text-sm sm:text-base text-black hover:text-gray-600 px-2 py-1 border-b border-transparent hover:border-black">
-                  Post a Gig
-                </Link>
-                <Link to={`/profile/${user?._id}`} className="text-sm sm:text-base text-black hover:text-gray-600 px-2 py-1 border-b border-transparent hover:border-black">
-                  Profile
-                </Link>
-                <span className="text-sm sm:text-base text-black px-2 py-1 hidden sm:inline">
-                  Hello, {user?.name}
-                </span>
-                <Button variant="secondary" size="small" onClick={handleLogout} className="text-sm">
-                  Logout
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link to="/login">
-                  <Button variant="secondary" size="small" className="text-sm">
-                    Login
-                  </Button>
-                </Link>
-                <Link to="/register">
-                  <Button variant="primary" size="small" className="text-sm">
-                    Register
-                  </Button>
-                </Link>
-              </>
-            )}
-          </nav>
-        </div>
+import Icon from './common/Icon';
+import { initials } from '../utils/ui';
+export default function Header(){
+  const { user,isAuthenticated,initialized,logoutUser,isLoading }=useAuthStore();
+  const navigate=useNavigate(); const [error,setError]=useState('');
+  const signOut=async()=>{setError('');try{await logoutUser();navigate('/gigs');}catch{setError('Sign out could not finish. Please retry.');}};
+  return <header className="site-header">
+    <div className="shell header-inner">
+      <Link to="/gigs" className="brand" aria-label="GigFlow marketplace"><span className="brand-mark"><svg viewBox="0 0 30 30" aria-hidden="true" fill="none"><path d="M7 19L15 11l8 8M7 12l8-8 8 8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>gig<span>flow.</span></span></Link>
+      <nav aria-label="Main navigation" className="main-nav">
+        <NavLink to="/gigs" end>Browse work</NavLink>
+        {isAuthenticated&&<NavLink to="/dashboard">Dashboard</NavLink>}
+      </nav>
+      <div className="header-actions">
+        {!initialized?<span className="header-loading">Loading account...</span>:isAuthenticated?<>
+          <Link to={'/profile/'+user._id} className="account-link" title={'View '+user.name+' profile'}><span className="avatar avatar-small">{initials(user.name)}</span><span className="account-name">{user.name.split(' ')[0]}</span></Link>
+          <button type="button" className="text-link signout" onClick={signOut} disabled={isLoading}>Sign out</button>
+          <Link to="/gigs/new" className="ui-btn ui-btn-primary ui-btn-small"><Icon name="plus" size={17}/> Post a project</Link>
+        </>:<>
+          <Link to="/login" className="text-link">Sign in</Link>
+          <Link to="/register" className="ui-btn ui-btn-primary ui-btn-small">Join GigFlow <Icon name="arrow" size={16}/></Link>
+        </>}
       </div>
-    </header>
-  );
+      {error&&<p className="field-error" role="alert">{error}</p>}
+    </div>
+  </header>;
 }

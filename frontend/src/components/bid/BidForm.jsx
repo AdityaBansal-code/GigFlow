@@ -1,95 +1,12 @@
 import { useState } from 'react';
 import useBidStore from '../../store/bidStore';
-import useGigStore from '../../store/gigStore';
 import Textarea from '../common/Textarea';
 import Input from '../common/Input';
 import Button from '../common/Button';
 import ErrorMessage from '../common/ErrorMessage';
-
-export default function BidForm({ gigId, onSuccess, onCancel }) {
-  const [message, setMessage] = useState('');
-  const [price, setPrice] = useState('');
-  const [error, setError] = useState('');
-  
-  const { createBid, isLoading } = useBidStore();
-  const { fetchGigs } = useGigStore();
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    
-    if (!message || !price) {
-      setError('All fields are required');
-      return;
-    }
-    
-    const priceNum = parseFloat(price);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      setError('Price must be a positive number');
-      return;
-    }
-    
-    try {
-      await createBid(gigId, message, priceNum);
-      setMessage('');
-      setPrice('');
-      fetchGigs();
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  return (
-    <div className="bg-white border border-black p-6">
-      <h3 className="text-xl font-bold mb-4 text-black">Submit a Bid</h3>
-      
-      <form onSubmit={handleSubmit}>
-        <ErrorMessage message={error} className="mb-4" />
-        
-        <Textarea
-          label="Message"
-          name="message"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          required
-          placeholder="Describe why you're the best fit for this gig"
-          rows={4}
-        />
-        
-        <Input
-          label="Your Price"
-          type="number"
-          name="price"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          required
-          placeholder="Enter your bid amount"
-          min="0"
-          step="0.01"
-        />
-        
-        <div className="flex gap-4">
-          {onCancel && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onCancel}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-          )}
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={isLoading}
-            className="flex-1"
-          >
-            Submit Bid
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
+export default function BidForm({gigId,onSuccess,onCancel}){
+ const [message,setMessage]=useState(''),[price,setPrice]=useState(''),[error,setError]=useState('');
+ const {createBid,isLoading}=useBidStore();
+ async function submit(e){e.preventDefault();setError('');const amount=Number(price);if(!message.trim()||!Number.isFinite(amount)||amount<1||amount>1000000){setError('Add a proposal and a valid price.');return;}try{const res=await createBid(gigId,message.trim(),amount);onSuccess?.(res.data);}catch(err){setError(err.message);}}
+ return <div className="surface proposal-card"><h2 className="mb-5">Write your proposal</h2><form onSubmit={submit}><ErrorMessage message={error}/><Textarea label="Your approach" name="message" value={message} onChange={e=>setMessage(e.target.value)} required maxLength={3000} rows={5} placeholder="What would you deliver, and how would you approach the project?"/><Input label="Your price (USD)" type="number" name="price" value={price} onChange={e=>setPrice(e.target.value)} required min={1} max={1000000} step="0.01" placeholder="450"/><div className="form-actions"><Button variant="secondary" onClick={onCancel}>Cancel</Button><Button type="submit" isLoading={isLoading}>Send proposal</Button></div></form></div>;
 }

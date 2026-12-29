@@ -1,36 +1,10 @@
-export default function Textarea({
-  label,
-  name,
-  value,
-  onChange,
-  error,
-  required = false,
-  placeholder,
-  rows = 4,
-  className = '',
-  ...props
-}) {
-  return (
-    <div className="mb-4">
-      {label && (
-        <label htmlFor={name} className="block text-sm font-medium text-black mb-1">
-          {label}
-          {required && <span className="text-black ml-1">*</span>}
-        </label>
-      )}
-      <textarea
-        id={name}
-        name={name}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        rows={rows}
-        className={`w-full px-3 py-2 border border-black bg-white text-black focus:outline-none focus:ring-2 focus:ring-black ${
-          error ? 'border-black' : 'border-black'
-        } ${className}`}
-        {...props}
-      />
-      {error && <p className="mt-1 text-sm text-black">{error}</p>}
-    </div>
-  );
+import { useId } from 'react';
+export default function Textarea({label,name,value,onChange,error,required=false,placeholder,rows=4,className='',help,...props}){
+  const id=useId();
+  return <div className="form-field">
+    {label&&<label htmlFor={id}>{label}{required&&<span className="required"> *</span>}</label>}
+    <textarea {...props} id={id} name={name} rows={rows} value={value} onChange={onChange} required={required} aria-invalid={!!error} aria-describedby={error?id+'-error':help?id+'-help':undefined} placeholder={placeholder} className={'field-control '+className}/>
+    {help&&!error&&<p className="field-help" id={id+'-help'}>{help}</p>}
+    {error&&<p className="field-error" id={id+'-error'}>{error}</p>}
+  </div>;
 }

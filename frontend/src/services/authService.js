@@ -1,35 +1,9 @@
 import apiClient from '../utils/apiClient';
 import { getErrorMessage } from '../utils/errorHandler';
-
-export const register = async (name, email, password) => {
-  try {
-    const response = await apiClient.post('/api/auth/register', {
-      name,
-      email,
-      password,
-    });
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
-
-export const login = async (email, password) => {
-  try {
-    const response = await apiClient.post('/api/auth/login', {
-      email,
-      password,
-    });
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
-
-export const logout = async () => {
-  try {
-    return { success: true, message: 'Logged out successfully' };
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
+const call=async fn=>{try{return (await fn()).data;}catch(error){throw new Error(getErrorMessage(error));}};
+export const register=(name,email,password)=>call(()=>apiClient.post('/api/auth/register',{name,email,password}));
+export const login=(email,password)=>call(()=>apiClient.post('/api/auth/login',{email,password}));
+// The existing real logout request is retained. Report a failure if the server
+// could not clear its HttpOnly cookie rather than claiming a secure logout.
+export const logout=()=>call(()=>apiClient.post('/api/auth/logout'));
+export const getMe=()=>call(()=>apiClient.get('/api/auth/me'));

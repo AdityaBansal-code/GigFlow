@@ -1,41 +1,12 @@
+import {Link} from 'react-router-dom';
 import GigCard from './GigCard';
-import LoadingSpinner from '../common/LoadingSpinner';
 import SkeletonLoader from '../common/SkeletonLoader';
 import ErrorMessage from '../common/ErrorMessage';
-
-export default function GigList({ gigs, isLoading, error, searchQuery = '' }) {
-  if (isLoading) {
-    return <SkeletonLoader count={6} />;
-  }
-
-  if (error) {
-    return <ErrorMessage message={error} className="mb-4" />;
-  }
-
-  if (!gigs || gigs.length === 0) {
-    return (
-      <div className="text-center py-12">
-        {searchQuery ? (
-          <>
-            <p className="text-black text-lg mb-2">
-              No gigs found matching "{searchQuery}"
-            </p>
-            <p className="text-black text-sm">
-              Try a different search term or browse all gigs
-            </p>
-          </>
-        ) : (
-          <p className="text-black text-lg">No gigs found. Be the first to post one!</p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {gigs.map((gig) => (
-        <GigCard key={gig._id} gig={gig} searchQuery={searchQuery} />
-      ))}
-    </div>
-  );
+import Button from '../common/Button';
+import Icon from '../common/Icon';
+export default function GigList({gigs,isLoading,error,searchQuery='',retry,onReset}){
+ if(isLoading)return <SkeletonLoader count={6}/>;
+ if(error)return <div className="empty-panel"><span className="empty-icon"><Icon name="briefcase" size={25}/></span><h2>Projects could not load</h2><ErrorMessage message={error}/>{retry&&<Button variant="secondary" onClick={retry}>Try again</Button>}</div>;
+ if(!gigs?.length)return <section className="empty-panel"><span className="empty-icon"><Icon name="search" size={26}/></span><h2>No open projects match right now.</h2><p>{searchQuery?'Try another search term or clear your filters.':'Clear your filters, or post the first one yourself.'}</p><div className="empty-actions">{onReset&&<Button variant="secondary" onClick={onReset}>Clear filters</Button>}<Link to="/gigs/new" className="ui-btn ui-btn-primary">Post a project</Link></div></section>;
+ return <div className="gig-grid">{gigs.map(gig=><GigCard key={gig._id} gig={gig} searchQuery={searchQuery}/>)}</div>;
 }

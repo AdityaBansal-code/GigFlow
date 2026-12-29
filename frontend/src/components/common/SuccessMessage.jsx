@@ -1,9 +1,2 @@
-export default function SuccessMessage({ message, className = '' }) {
-  if (!message) return null;
-  
-  return (
-    <div className={`bg-black text-white border border-black px-4 py-3 ${className}`}>
-      {message}
-    </div>
-  );
-}
+import Icon from './Icon';
+export default function SuccessMessage({message,className=''}){return message?<div role="status" className={'notice notice-success '+className}><Icon name="check" size={18}/><p>{message}</p></div>:null;}

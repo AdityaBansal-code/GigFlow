@@ -1,6 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { successResponse } from '../utils/response.js';
 import { NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '../utils/errors.js';
+import { withTransaction } from '../utils/transaction.js';
 import Review from '../models/Review.js';
 import Bid from '../models/Bid.js';
 import Gig from '../models/Gig.js';
@@ -9,99 +10,45 @@ import User from '../models/User.js';
 export const submitReview = asyncHandler(async (req, res) => {
   const { gigId, bidId, rating, comment } = req.body;
   const reviewerId = req.user._id;
-
-  // Verify gig exists
-  const gig = await Gig.findById(gigId);
-  if (!gig) {
-    throw new NotFoundError('Gig not found');
-  }
-
-  // Authorization: Only gig owner (client) can submit review
-  if (gig.ownerId.toString() !== reviewerId.toString()) {
-    throw new ForbiddenError('Only the gig owner can submit a review');
-  }
-
-  // Verify bid exists and is hired
-  const bid = await Bid.findById(bidId);
-  if (!bid) {
-    throw new NotFoundError('Bid not found');
-  }
-
-  if (bid.status !== 'hired') {
-    throw new BadRequestError('Can only review a bid that has been hired');
-  }
-
-  // Verify bid is for this gig
-  if (bid.gigId.toString() !== gigId) {
-    throw new BadRequestError('Bid does not belong to this gig');
-  }
-
-  // Check if review already exists
-  const existingReview = await Review.findOne({ gigId, bidId, reviewerId });
-  if (existingReview) {
-    throw new ConflictError('You have already reviewed this bid');
-  }
-
-  // Create review
-  const review = await Review.create({
-    gigId,
-    bidId,
-    reviewerId,
-    revieweeId: bid.freelancerId,
-    rating,
-    comment: comment || '',
+  const reviewId = await withTransaction(async session => {
+    const gig = await Gig.findById(gigId).session(session);
+    if (!gig) throw new NotFoundError('Gig not found');
+    if (!gig.ownerId.equals(reviewerId)) throw new ForbiddenError('Only the gig owner can submit a review');
+    const bid = await Bid.findById(bidId).session(session);
+    if (!bid) throw new NotFoundError('Bid not found');
+    if (bid.status !== 'hired' || !bid.gigId.equals(gig._id)) throw new BadRequestError('Review requires a hired bid for this gig');
+    if (await Review.exists({ gigId, bidId, reviewerId }).session(session)) throw new ConflictError('You have already reviewed this bid');
+    const [review] = await Review.create([{ gigId, bidId, reviewerId, revieweeId: bid.freelancerId, rating, comment: comment || '' }], { session });
+    const [stats] = await Review.aggregate([
+      { $match: { revieweeId: bid.freelancerId } },
+      { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+    ]).session(session);
+    const updated = await User.updateOne({ _id: bid.freelancerId }, {
+      $set: { avgRating: Math.round(stats.avg * 10) / 10, totalReviews: stats.count },
+    }, { session });
+    if (!updated.matchedCount) throw new NotFoundError('Freelancer not found');
+    return review._id;
   });
-
-  // Update reviewer's avgRating and totalReviews
-  const allReviews = await Review.find({ revieweeId: bid.freelancerId });
-  const avgRating =
-    allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
-  
-  await User.findByIdAndUpdate(
-    bid.freelancerId,
-    {
-      avgRating: Math.round(avgRating * 10) / 10,
-      totalReviews: allReviews.length,
-    },
-    { new: true }
-  );
-
-  await review.populate('reviewerId', 'name email profilePhoto');
-  await review.populate('revieweeId', 'name email profilePhoto');
-
+  const review = await Review.findById(reviewId)
+    .populate('reviewerId', 'name profilePhoto')
+    .populate('revieweeId', 'name profilePhoto');
   successResponse(res, 201, review, 'Review submitted successfully');
 });
 
 export const getReviewsForUser = asyncHandler(async (req, res) => {
   const { userId } = req.params;
-
-  // Verify user exists
-  const user = await User.findById(userId);
-  if (!user) {
-    throw new NotFoundError('User not found');
-  }
-
+  if (!await User.exists({ _id: userId })) throw new NotFoundError('User not found');
   const reviews = await Review.find({ revieweeId: userId })
-    .populate('reviewerId', 'name email profilePhoto')
-    .populate('gigId', 'title')
-    .sort({ createdAt: -1 });
-
+    .populate('reviewerId', 'name profilePhoto').populate('gigId', 'title')
+    .sort({ createdAt: -1 }).limit(50);
   successResponse(res, 200, reviews);
 });
 
 export const getReviewsForGig = asyncHandler(async (req, res) => {
   const { gigId } = req.params;
-
-  // Verify gig exists
-  const gig = await Gig.findById(gigId);
-  if (!gig) {
-    throw new NotFoundError('Gig not found');
-  }
-
+  if (!await Gig.exists({ _id: gigId })) throw new NotFoundError('Gig not found');
   const reviews = await Review.find({ gigId })
-    .populate('reviewerId', 'name email profilePhoto')
-    .populate('revieweeId', 'name email profilePhoto')
-    .sort({ createdAt: -1 });
-
+    .populate('reviewerId', 'name profilePhoto').populate('revieweeId', 'name profilePhoto')
+    .sort({ createdAt: -1 }).limit(50);
   successResponse(res, 200, reviews);
 });

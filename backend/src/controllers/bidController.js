@@ -1,89 +1,63 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { successResponse } from '../utils/response.js';
-import { NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '../utils/errors.js';
+import { NotFoundError, ForbiddenError, ConflictError } from '../utils/errors.js';
+import { withTransaction } from '../utils/transaction.js';
 import Bid from '../models/Bid.js';
 import Gig from '../models/Gig.js';
 
 export const createBid = asyncHandler(async (req, res) => {
   const { gigId, message, price } = req.body;
-
   const freelancerId = req.user._id;
 
-  const gig = await Gig.findById(gigId);
-  if (!gig) {
-    throw new NotFoundError('Gig not found');
-  }
-
-  if (gig.status !== 'open') {
-    throw new BadRequestError('Cannot bid on a gig that is not open');
-  }
-
-  if (gig.ownerId.toString() === freelancerId.toString()) {
-    throw new ForbiddenError('You cannot bid on your own gig');
-  }
-
-  const existingBid = await Bid.findOne({ gigId, freelancerId });
-  if (existingBid) {
-    throw new ConflictError('You have already placed a bid on this gig');
-  }
-
-  const bid = await Bid.create({
-    gigId,
-    freelancerId,
-    message,
-    price,
-    status: 'pending',
+  const bidId = await withTransaction(async session => {
+    const gig = await Gig.findById(gigId).session(session);
+    if (!gig) throw new NotFoundError('Gig not found');
+    if (gig.status !== 'open' || (gig.deadline && gig.deadline <= new Date())) throw new ConflictError('Cannot bid on a gig that is not open');
+    if (gig.ownerId.equals(freelancerId)) throw new ForbiddenError('You cannot bid on your own gig');
+    if (await Bid.exists({ gigId, freelancerId }).session(session)) {
+      throw new ConflictError('You have already placed a bid on this gig');
+    }
+    // Claim a revision on the gig inside the transaction; a concurrent hire/cancel
+    // cannot race between the open-state check and insertion of this bid.
+    const open = await Gig.findOneAndUpdate(
+      { _id: gigId, status: 'open' },
+      { $inc: { revision: 1 } },
+      { session, new: true }
+    );
+    if (!open) throw new ConflictError('Cannot bid on a gig that is not open');
+    const [bid] = await Bid.create([{ gigId, freelancerId, message, price, status: 'pending' }], { session });
+    return bid._id;
   });
-
-  await bid.populate('freelancerId', 'name email');
-
+  const bid = await Bid.findById(bidId).populate('freelancerId', 'name profilePhoto avgRating');
   successResponse(res, 201, bid, 'Bid created successfully');
 });
 
 export const getBidsByGig = asyncHandler(async (req, res) => {
-  const { gigId } = req.params;
-
-  const gig = await Gig.findById(gigId);
-  if (!gig) {
-    throw new NotFoundError('Gig not found');
-  }
-
-  if (gig.ownerId.toString() !== req.user._id.toString()) {
-    throw new ForbiddenError('You are not authorized to view bids for this gig');
-  }
-
-  const bids = await Bid.find({ gigId })
-    .populate('freelancerId', 'name email')
+  const gig = await Gig.findById(req.params.gigId);
+  if (!gig) throw new NotFoundError('Gig not found');
+  if (!gig.ownerId.equals(req.user._id)) throw new ForbiddenError('You are not authorized to view bids for this gig');
+  const bids = await Bid.find({ gigId: gig._id })
+    .populate('freelancerId', 'name profilePhoto avgRating')
     .sort({ createdAt: -1 });
-
   successResponse(res, 200, bids);
 });
 
 export const withdrawBid = asyncHandler(async (req, res) => {
   const { bidId } = req.params;
-  const userId = req.user._id;
-
+  const freelancerId = req.user._id;
   const bid = await Bid.findById(bidId);
-
-  if (!bid) {
-    throw new NotFoundError('Bid not found');
-  }
-
-  // Authorization: Only bid creator can withdraw
-  if (bid.freelancerId.toString() !== userId.toString()) {
-    throw new ForbiddenError('You are not authorized to withdraw this bid');
-  }
-
-  // Can only withdraw if bid is still pending
-  if (bid.status !== 'pending') {
-    throw new BadRequestError('Cannot withdraw a bid that is not pending');
-  }
-
-  const withdrawnBid = await Bid.findByIdAndUpdate(
-    bidId,
-    { status: 'withdrawn' },
+  if (!bid) throw new NotFoundError('Bid not found');
+  if (!bid.freelancerId.equals(freelancerId)) throw new ForbiddenError('You are not authorized to withdraw this bid');
+  const withdrawn = await Bid.findOneAndUpdate(
+    { _id: bidId, freelancerId, status: 'pending' },
+    { $set: { status: 'withdrawn' } },
     { new: true }
-  ).populate('freelancerId', 'name email');
+  ).populate('freelancerId', 'name profilePhoto avgRating');
+  if (!withdrawn) throw new ConflictError('Only a pending bid can be withdrawn');
+  successResponse(res, 200, withdrawn, 'Bid withdrawn successfully');
+});
 
-  successResponse(res, 200, withdrawnBid, 'Bid withdrawn successfully');
+export const getMyBid = asyncHandler(async (req, res) => {
+  const bid = await Bid.findOne({ gigId: req.params.gigId, freelancerId: req.user._id });
+  successResponse(res, 200, bid);
 });

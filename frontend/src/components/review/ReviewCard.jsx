@@ -1,14 +1,1 @@
-export default function ReviewCard({ review }) {
-  return (
-    <div className="border border-black p-4 bg-white">
-      <div className="flex justify-between items-start mb-2">
-        <div>
-          <p className="font-semibold text-black">{review.reviewerId?.name || 'Client'}</p>
-          <p className="text-xs text-gray-700">{review.gigId?.title || 'Project'}</p>
-        </div>
-        <p className="text-sm">{'⭐'.repeat(review.rating)}</p>
-      </div>
-      {review.comment && <p className="text-sm text-black">{review.comment}</p>}
-    </div>
-  );
-}
+export default function ReviewCard({review}){return <div className="surface proposal-card"><div className="proposal-top"><div><h3>{review.reviewerId?.name||'Client'}</h3><p className="field-help">{review.gigId?.title||'Project'}</p></div><span className="category-badge">{review.rating}/5</span></div>{review.comment&&<p className="detail-description">{review.comment}</p>}</div>;}

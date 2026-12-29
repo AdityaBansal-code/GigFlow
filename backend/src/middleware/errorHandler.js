@@ -1,42 +1,14 @@
-import { AppError } from '../utils/errors.js';
 import { errorResponse } from '../utils/response.js';
 
 export const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
-
-  if (process.env.NODE_ENV === 'development') {
-    console.error(err);
-  }
-
-  if (err.name === 'CastError') {
-    const message = 'Resource not found';
-    error = new AppError(message, 404);
-  }
-
-  if (err.code === 11000) {
-    const field = Object.keys(err.keyPattern)[0];
-    const message = `${field} already exists`;
-    error = new AppError(message, 409);
-  }
-
-  if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map((val) => val.message).join(', ');
-    error = new AppError(message, 400);
-  }
-
-  if (err.name === 'JsonWebTokenError') {
-    const message = 'Invalid token';
-    error = new AppError(message, 401);
-  }
-
-  if (err.name === 'TokenExpiredError') {
-    const message = 'Token expired';
-    error = new AppError(message, 401);
-  }
-
-  const statusCode = error.statusCode || 500;
-  const message = error.message || 'Internal Server Error';
-
-  errorResponse(res, statusCode, message, process.env.NODE_ENV === 'development' ? err.stack : null);
+  if (res.headersSent) return next(err);
+  if (err.code === 11000) return errorResponse(res, 409, 'This record or action already exists');
+  if (err.name === 'CastError') return errorResponse(res, 400, 'Invalid resource identifier');
+  if (err.name === 'ValidationError') return errorResponse(res, 400, Object.values(err.errors).map(e => e.message).join(', '));
+  if (err.type === 'entity.too.large') return errorResponse(res, 413, 'Request payload is too large');
+  if (err.type === 'entity.parse.failed') return errorResponse(res, 400, 'Invalid request body');
+  if (err.isOperational) return errorResponse(res, err.statusCode, err.message);
+  // Unexpected DB/internal errors must not leak database internals to clients.
+  if (process.env.NODE_ENV !== 'test') console.error('Request failed:', err.name, err.message);
+  errorResponse(res, 500, 'Something went wrong. Please try again.');
 };

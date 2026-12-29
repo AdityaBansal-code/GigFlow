@@ -1,12 +1,11 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
-
-export default function PublicRoute({ children }) {
-  const { isAuthenticated } = useAuthStore();
-
-  if (isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
-
+import LoadingSpinner from './common/LoadingSpinner';
+import { safeReturnPath } from '../utils/ui';
+export default function PublicRoute({children}){
+  const {initialized,isAuthenticated}=useAuthStore();
+  const location=useLocation();
+  if(!initialized)return <LoadingSpinner/>;
+  if(isAuthenticated)return <Navigate to={safeReturnPath(location.state?.from)} replace/>;
   return children;
 }

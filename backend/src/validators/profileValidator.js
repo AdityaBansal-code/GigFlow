@@ -1,57 +1,19 @@
 import { body, param, validationResult } from 'express-validator';
-import mongoose from 'mongoose';
 import { BadRequestError } from '../utils/errors.js';
-
+const validate = (req,res,next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) throw new BadRequestError(errors.array().map(e=>e.msg).join(', '));
+  next();
+};
+const optionalUrl = key => body(key).optional({ values:'null' }).isString().bail()
+  .custom(value => value === '' || (/^https?:\/\//i.test(value) && value.length <= 1000))
+  .withMessage('Use a valid HTTP or HTTPS URL').bail()
+  .custom(value => { if(value === '') return true; try { const url=new URL(value); return !!url.hostname && !url.username && !url.password; } catch { return false; } })
+  .withMessage('Use a valid HTTP or HTTPS URL');
 export const validateUpdateProfile = [
-  body('bio')
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ max: 500 })
-    .withMessage('Bio cannot exceed 500 characters'),
-  body('skills')
-    .optional()
-    .isArray()
-    .withMessage('Skills must be an array')
-    .custom((value) => {
-      if (!Array.isArray(value)) return false;
-      return value.every(skill => typeof skill === 'string' && skill.trim().length > 0);
-    })
-    .withMessage('Each skill must be a non-empty string'),
-  body('portfolio')
-    .optional()
-    .isURL()
-    .withMessage('Portfolio must be a valid URL'),
-  body('profilePhoto')
-    .optional()
-    .isURL()
-    .withMessage('Profile photo must be a valid URL'),
-  (req, res, next) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      const errorMessages = errors.array().map((error) => error.msg);
-      throw new BadRequestError(errorMessages.join(', '));
-    }
-    next();
-  },
+  body('bio').optional().isString().bail().trim().isLength({ max:500 }).withMessage('Bio cannot exceed 500 characters'),
+  body('skills').optional().isArray({ max:20 }).bail()
+    .custom(skills=>skills.every(s=>typeof s==='string' && s.trim().length>0 && s.length<=50)).withMessage('Provide up to 20 skills of at most 50 characters'),
+  optionalUrl('portfolio'), optionalUrl('profilePhoto'), validate,
 ];
-
-export const validateUserIdParam = [
-  param('userId')
-    .notEmpty()
-    .withMessage('User ID is required')
-    .custom((value) => {
-      if (!mongoose.Types.ObjectId.isValid(value)) {
-        throw new Error('Invalid User ID format');
-      }
-      return true;
-    }),
-  (req, res, next) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      const errorMessages = errors.array().map((error) => error.msg);
-      throw new BadRequestError(errorMessages.join(', '));
-    }
-    next();
-  },
-];
+export const validateUserIdParam = [param('userId').isMongoId().withMessage('Invalid User ID format'), validate];

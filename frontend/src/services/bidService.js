@@ -1,42 +1,9 @@
 import apiClient from '../utils/apiClient';
-import { getErrorMessage } from '../utils/errorHandler';
+import {getErrorMessage} from '../utils/errorHandler';
+const call=async fn=>{try{return (await fn()).data;}catch(error){throw new Error(getErrorMessage(error));}};
+export const createBid=(gigId,message,price)=>call(()=>apiClient.post('/api/bids',{gigId,message,price}));
+export const getBidsByGig=gigId=>call(()=>apiClient.get('/api/bids/'+gigId));
+export const hireFreelancer=bidId=>call(()=>apiClient.patch('/api/bids/'+bidId+'/hire'));
+export const withdrawBid=bidId=>call(()=>apiClient.patch('/api/bids/'+bidId+'/withdraw'));
 
-export const createBid = async (gigId, message, price) => {
-  try {
-    const response = await apiClient.post('/api/bids', {
-      gigId,
-      message,
-      price,
-    });
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
-
-export const getBidsByGig = async (gigId) => {
-  try {
-    const response = await apiClient.get(`/api/bids/${gigId}`);
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
-
-export const hireFreelancer = async (bidId) => {
-  try {
-    const response = await apiClient.patch(`/api/bids/${bidId}/hire`);
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
-
-export const withdrawBid = async (bidId) => {
-  try {
-    const response = await apiClient.patch(`/api/bids/${bidId}/withdraw`);
-    return response.data;
-  } catch (error) {
-    throw new Error(getErrorMessage(error));
-  }
-};
+export const getMyBid = async gigId => {try{return (await apiClient.get('/api/bids/'+gigId+'/mine')).data;}catch(error){throw new Error(getErrorMessage(error));}};

@@ -13,6 +13,7 @@ import ViewBids from './pages/ViewBids';
 import Dashboard from './pages/Dashboard';
 import UserProfile from './pages/UserProfile';
 import EditProfile from './pages/EditProfile';
+import NotFound from './pages/NotFound';
 
 function App() {
   return (
@@ -72,6 +73,7 @@ function App() {
             }
           />
           <Route path="profile/:userId" element={<UserProfile />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </BrowserRouter>

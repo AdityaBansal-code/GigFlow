@@ -3,45 +3,18 @@ import { BadRequestError } from '../utils/errors.js';
 
 export const validate = (req, res, next) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    const errorMessages = errors.array().map((error) => error.msg);
-    throw new BadRequestError(errorMessages.join(', '));
-  }
+  if (!errors.isEmpty()) throw new BadRequestError(errors.array().map(e => e.msg).join(', '));
   next();
 };
-
+const email = () => body('email').isString().bail().trim().isEmail().withMessage('Please provide a valid email')
+  .normalizeEmail();
+const password = () => body('password').isString().bail().custom(value => Buffer.byteLength(value, 'utf8') <= 72)
+  .withMessage('Password must be at most 72 bytes');
 export const validateRegister = [
-  body('name')
-    .trim()
-    .notEmpty()
-    .withMessage('Name is required')
-    .isLength({ min: 2 })
-    .withMessage('Name must be at least 2 characters'),
-  body('email')
-    .trim()
-    .notEmpty()
-    .withMessage('Email is required')
-    .isEmail()
-    .withMessage('Please provide a valid email')
-    .normalizeEmail(),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required')
-    .isLength({ min: 6 })
-    .withMessage('Password must be at least 6 characters'),
+  body('name').isString().bail().trim().isLength({ min: 2, max: 100 }).withMessage('Name must be 2-100 characters'),
+  email(),
+  password().isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
   validate,
 ];
-
-export const validateLogin = [
-  body('email')
-    .trim()
-    .notEmpty()
-    .withMessage('Email is required')
-    .isEmail()
-    .withMessage('Please provide a valid email')
-    .normalizeEmail(),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required'),
-  validate,
-];
+// Account-specific byte handling occurs in comparePassword; old hashes keep their historical behavior.
+export const validateLogin = [email(), body('password').isString().bail().notEmpty().withMessage('Password is required'), validate];

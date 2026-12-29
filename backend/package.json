@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "test": "node --test tests/api.test.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "demo": "node scripts/demo-server.js"
   },
   "keywords": [
     "freelance",

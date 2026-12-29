@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useEffect,useState } from 'react';
+import { Link,useParams } from 'react-router-dom';
 import useGigStore from '../store/gigStore';
 import useAuthStore from '../store/authStore';
 import useBidStore from '../store/bidStore';
@@ -8,82 +8,22 @@ import LoadingSpinner from '../components/common/LoadingSpinner';
 import ErrorMessage from '../components/common/ErrorMessage';
 import SuccessMessage from '../components/common/SuccessMessage';
 import Button from '../components/common/Button';
-
-export default function ViewBids() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [successMessage, setSuccessMessage] = useState('');
-  
-  const { gigs, fetchGigById, updateGigStatus } = useGigStore();
-  const { user } = useAuthStore();
-  const { bids, isLoading, error, fetchBidsByGig, clearError } = useBidStore();
-  
-  const gig = gigs.find((g) => g._id === id);
-  const isOwner = gig && (user?._id === gig.ownerId?._id || user?._id === gig.ownerId);
-
-  useEffect(() => {
-    if (!gig) {
-      fetchGigById(id);
-    }
-  }, [id, gig, fetchGigById]);
-
-  useEffect(() => {
-    if (gig && id) {
-      fetchBidsByGig(id);
-    }
-  }, [id, gig, fetchBidsByGig]);
-
-  useEffect(() => {
-    if (gig && !isOwner) {
-      navigate('/');
-    }
-  }, [gig, isOwner, navigate]);
-
-  if (!gig) {
-    return (
-      <div className="py-12">
-        <LoadingSpinner size="large" />
-      </div>
-    );
-  }
-
-  if (!isOwner) {
-    return null;
-  }
-
-  return (
-    <div className="max-w-4xl mx-auto">
-      <div className="mb-6">
-        <Link to={`/gigs/${id}`}>
-          <Button variant="secondary" size="small" className="mb-4">
-            ← Back to Gig Details
-          </Button>
-        </Link>
-        <h1 className="text-3xl font-bold text-black mb-2">Bids for: {gig.title}</h1>
-        <p className="text-black">Review and hire freelancers for your gig</p>
-      </div>
-      
-      <ErrorMessage message={error} className="mb-4" />
-      <SuccessMessage message={successMessage} className="mb-4" />
-      
-      <BidList
-        bids={bids}
-        isLoading={isLoading}
-        error={error}
-        gigOwnerId={gig.ownerId?._id || gig.ownerId}
-        gigStatus={gig.status}
-        gigId={id}
-        onHireSuccess={() => {
-          setSuccessMessage('Freelancer hired successfully! Gig status updated to assigned.');
-          clearError();
-          fetchGigById(id);
-          setTimeout(() => setSuccessMessage(''), 5000);
-        }}
-        onHireError={(errorMessage) => {
-          setSuccessMessage('');
-        }}
-        updateGigStatus={updateGigStatus}
-      />
-    </div>
-  );
+import Icon from '../components/common/Icon';
+import { isGigAccepting } from '../utils/ui';
+export default function ViewBids(){const {id}=useParams();return <ViewBidsScreen key={id} id={id}/>;}
+function ViewBidsScreen({id}){
+ const {currentGig,detailId,detailLoading,detailError,fetchGigById,updateGigStatus}=useGigStore();
+ const {user}=useAuthStore();
+ const {bids,bidGigId,isLoading,error,fetchBidsByGig,clearError}=useBidStore();
+ const [success,setSuccess]=useState(''),[actionError,setActionError]=useState('');
+ const gig=detailId===id&&currentGig?._id===id?currentGig:null;
+ const ownerId=gig?.ownerId?._id||gig?.ownerId;const isOwner=!!gig&&user?._id===ownerId;
+ useEffect(()=>{void fetchGigById(id).catch(()=>{});},[id,fetchGigById]);
+ useEffect(()=>{if(isOwner)void fetchBidsByGig(id).catch(()=>{});},[id,isOwner,fetchBidsByGig]);
+ const refresh=()=>{void fetchGigById(id).catch(()=>{});void fetchBidsByGig(id).catch(()=>{});};
+ if(detailLoading||detailId!==id)return <LoadingSpinner/>;
+ if(!gig||!isOwner)return <section className="empty-panel"><h1>Proposals unavailable</h1><p>{detailError||'Only the project owner can review its proposals.'}</p><Link className="ui-btn ui-btn-primary" to="/gigs">Browse projects</Link></section>;
+ return <div className="form-shell"><Link to={'/gigs/'+id} className="back-link"><Icon name="back" size={18}/> Back to project</Link><div className="page-heading"><p className="eyebrow">Client workspace</p><h1>Proposals for {gig.title}</h1><p>Review prices and approaches before selecting a freelancer.</p></div><SuccessMessage message={success}/><ErrorMessage message={actionError}/>{error&&<Button variant="secondary" onClick={refresh}>Refresh proposals</Button>}
+ <BidList bids={bidGigId===id?bids:[]} isLoading={isLoading||bidGigId!==id} error={actionError?null:error} gigOwnerId={ownerId} gigStatus={isGigAccepting(gig)?'open':'closed'} gigId={id} updateGigStatus={updateGigStatus} onHireSuccess={()=>{clearError();setActionError('');setSuccess('Freelancer hired successfully. Other pending proposals have been rejected.');refresh();}} onHireError={message=>{setSuccess('');setActionError(message);refresh();}}/>
+ </div>;
 }

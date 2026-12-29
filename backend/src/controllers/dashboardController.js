@@ -17,7 +17,7 @@ export const getDashboard = asyncHandler(async (req, res) => {
 
   // Fetch gigs posted by user (client perspective)
   const postedGigs = await Gig.find({ ownerId: userId })
-    .populate('ownerId', 'name email')
+    .populate('ownerId', 'name profilePhoto avgRating')
     .sort({ createdAt: -1 })
     .limit(10);
 
@@ -26,7 +26,7 @@ export const getDashboard = asyncHandler(async (req, res) => {
   const gigIds = gigsOwned.map(gig => gig._id);
   
   const receivedBids = await Bid.find({ gigId: { $in: gigIds } })
-    .populate('freelancerId', 'name email profilePhoto avgRating')
+    .populate('freelancerId', 'name profilePhoto avgRating')
     .populate('gigId', 'title')
     .sort({ createdAt: -1 })
     .limit(20);
@@ -36,15 +36,14 @@ export const getDashboard = asyncHandler(async (req, res) => {
     gigId: { $in: gigIds },
     status: 'hired',
   })
-    .populate('freelancerId', 'name email profilePhoto avgRating')
+    .populate('freelancerId', 'name profilePhoto avgRating')
     .populate('gigId', 'title')
     .sort({ createdAt: -1 })
     .limit(10);
 
   // Fetch bids submitted by user (freelancer perspective)
   const submittedBids = await Bid.find({ freelancerId: userId })
-    .populate('gigId', 'title budget status ownerId')
-    .populate('gigId.ownerId', 'name email')
+    .populate({ path: 'gigId', select: 'title budget status ownerId', populate: { path:'ownerId', select:'name profilePhoto avgRating' } })
     .sort({ createdAt: -1 })
     .limit(20);
 
@@ -53,14 +52,13 @@ export const getDashboard = asyncHandler(async (req, res) => {
     freelancerId: userId,
     status: 'hired',
   })
-    .populate('gigId', 'title budget ownerId')
-    .populate('gigId.ownerId', 'name email')
+    .populate({ path:'gigId', select:'title budget ownerId', populate:{ path:'ownerId', select:'name profilePhoto avgRating' } })
     .sort({ createdAt: -1 })
     .limit(10);
 
   // Fetch reviews received by user
   const receivedReviews = await Review.find({ revieweeId: userId })
-    .populate('reviewerId', 'name email profilePhoto')
+    .populate('reviewerId', 'name profilePhoto')
     .populate('gigId', 'title')
     .sort({ createdAt: -1 })
     .limit(10);
@@ -74,7 +72,7 @@ export const getDashboard = asyncHandler(async (req, res) => {
       freelancerId: userId,
       status: 'hired',
     }),
-    hiredFreelancersCount: hiredFreelancers.length,
+    hiredFreelancersCount: await Bid.countDocuments({ gigId: { $in: gigIds }, status: 'hired' }),
     avgRating: user.avgRating,
     totalReviews: user.totalReviews,
   };

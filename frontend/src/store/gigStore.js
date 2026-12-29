@@ -1,174 +1,32 @@
 import { create } from 'zustand';
-import {
-  getAllGigs,
-  getAllGigsWithFilters,
-  createGig,
-  getGigById,
-  updateGig,
-  deleteGig,
-} from '../services/gigService';
-
-const useGigStore = create((set) => ({
-  gigs: [],
-  currentGig: null,
-  isLoading: false,
-  error: null,
-  searchQuery: '',
-  filters: {
-    category: '',
-    difficulty: '',
-    sortBy: '',
-  },
-
-  fetchGigs: async (search = '') => {
-    set({ isLoading: true, error: null, searchQuery: search });
-    try {
-      const response = await getAllGigs(search);
-      set({
-        gigs: response.data || [],
-        isLoading: false,
-        error: null,
-      });
-      return response;
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error.message,
-      });
-      throw error;
-    }
-  },
-
-  fetchGigsFiltered: async ({ search = '', category = '', difficulty = '', sortBy = '' } = {}) => {
-    set({
-      isLoading: true,
-      error: null,
-      searchQuery: search,
-      filters: { category, difficulty, sortBy },
-    });
-    try {
-      const response = await getAllGigsWithFilters({ search, category, difficulty, sortBy });
-      set({
-        gigs: response.data || [],
-        isLoading: false,
-        error: null,
-      });
-      return response;
-    } catch (error) {
-      set({ isLoading: false, error: error.message });
-      throw error;
-    }
-  },
-
-  fetchGigById: async (id) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await getGigById(id);
-      const gigData = response.data;
-
-      set((state) => {
-        const gigExists = state.gigs.some(g => g._id === gigData._id);
-        const updatedGigs = gigExists
-          ? state.gigs.map(g => g._id === gigData._id ? gigData : g)
-          : [...state.gigs, gigData];
-
-        return {
-          currentGig: gigData,
-          gigs: updatedGigs,
-          isLoading: false,
-          error: null,
-        };
-      });
-      return response;
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error.message,
-      });
-      throw error;
-    }
-  },
-
-  createGig: async (title, description, budget) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await createGig(title, description, budget);
-      set((state) => ({
-        gigs: [response.data, ...state.gigs],
-        isLoading: false,
-        error: null,
-      }));
-      return response;
-    } catch (error) {
-      set({
-        isLoading: false,
-        error: error.message,
-      });
-      throw error;
-    }
-  },
-
-  editGig: async (id, payload) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await updateGig(id, payload);
-      const updatedGig = response.data;
-      set((state) => ({
-        gigs: state.gigs.map((gig) => (gig._id === id ? updatedGig : gig)),
-        currentGig: state.currentGig?._id === id ? updatedGig : state.currentGig,
-        isLoading: false,
-        error: null,
-      }));
-      return response;
-    } catch (error) {
-      set({ isLoading: false, error: error.message });
-      throw error;
-    }
-  },
-
-  removeGig: async (id) => {
-    set({ isLoading: true, error: null });
-    try {
-      await deleteGig(id);
-      set((state) => ({
-        gigs: state.gigs.filter((gig) => gig._id !== id),
-        currentGig: state.currentGig?._id === id ? null : state.currentGig,
-        isLoading: false,
-        error: null,
-      }));
-    } catch (error) {
-      set({ isLoading: false, error: error.message });
-      throw error;
-    }
-  },
-
-  updateGigStatus: (gigId, status) => {
-    set((state) => ({
-      gigs: state.gigs.map((gig) =>
-        gig._id === gigId ? { ...gig, status } : gig
-      ),
-      currentGig:
-        state.currentGig?._id === gigId
-          ? { ...state.currentGig, status }
-          : state.currentGig,
-    }));
-  },
-
-  setCurrentGig: (gig) => {
-    set({ currentGig: gig });
-  },
-
-  setSearchQuery: (query) => {
-    set({ searchQuery: query });
-  },
-
-  setFilters: (filters) => {
-    set((state) => ({ filters: { ...state.filters, ...filters } }));
-  },
-
-  clearError: () => {
-    set({ error: null });
-  },
+import { getAllGigsWithFilters,createGig,getGigById,updateGig,deleteGig } from '../services/gigService';
+import { createLatestRequest } from '../utils/ui';
+const listGate=createLatestRequest(),detailGate=createLatestRequest();
+const useGigStore=create((set,get)=>({
+ gigs:[],currentGig:null,meta:{page:1,total:0,totalPages:0},listLoading:false,listError:null,
+ detailLoading:false,detailError:null,detailId:null,isLoading:false,error:null,searchQuery:'',filters:{category:'',difficulty:'',sortBy:'latest'},
+ fetchGigs:search=>get().fetchGigsFiltered({search:search||''}),
+ fetchGigsFiltered:async(params={})=>{
+   const rid=listGate.begin();set({listLoading:true,listError:null});
+   try{const response=await getAllGigsWithFilters(params);if(listGate.isCurrent(rid))set({gigs:response.data||[],meta:response.meta||{page:1,total:response.data?.length||0,totalPages:1},listLoading:false});return response;}
+   catch(error){if(listGate.isCurrent(rid))set({listLoading:false,listError:error.message});throw error;}
+ },
+ fetchGigById:async id=>{
+   const rid=detailGate.begin();set({detailLoading:true,detailError:null,detailId:id});
+   try{const response=await getGigById(id);if(detailGate.isCurrent(rid))set({currentGig:response.data,detailLoading:false,detailError:null});return response;}
+   catch(error){if(detailGate.isCurrent(rid))set({currentGig:null,detailError:error.message,detailLoading:false});throw error;}
+ },
+ createGig:async(title,description,budget,extraFields={})=>{
+   set({isLoading:true,error:null});try{const response=await createGig(title,description,budget,extraFields);set({isLoading:false});return response;}catch(error){set({isLoading:false,error:error.message});throw error;}
+ },
+ editGig:async(id,payload)=>{
+   set({isLoading:true,error:null});try{const response=await updateGig(id,payload);set(state=>({gigs:state.gigs.map(g=>g._id===id?response.data:g),currentGig:state.currentGig?._id===id?response.data:state.currentGig,isLoading:false}));return response;}catch(error){set({isLoading:false,error:error.message});throw error;}
+ },
+ removeGig:async id=>{
+   set({isLoading:true,error:null});try{await deleteGig(id);set(state=>({gigs:state.gigs.filter(g=>g._id!==id),currentGig:state.currentGig?._id===id?null:state.currentGig,isLoading:false}));}catch(error){set({isLoading:false,error:error.message});throw error;}
+ },
+ updateGigStatus:(id,status)=>set(state=>({gigs:state.gigs.map(g=>g._id===id?{...g,status}:g),currentGig:state.currentGig?._id===id?{...state.currentGig,status}:state.currentGig})),
+ setCurrentGig:gig=>set({currentGig:gig}),setSearchQuery:searchQuery=>set({searchQuery}),setFilters:filters=>set(state=>({filters:{...state.filters,...filters}})),
+ clearError:()=>set({error:null}),
 }));
-
 export default useGigStore;

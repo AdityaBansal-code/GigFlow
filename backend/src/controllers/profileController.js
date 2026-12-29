@@ -4,12 +4,11 @@ import { NotFoundError } from '../utils/errors.js';
 import User from '../models/User.js';
 import Gig from '../models/Gig.js';
 import Bid from '../models/Bid.js';
-import Review from '../models/Review.js';
 
 export const getProfile = asyncHandler(async (req, res) => {
   const { userId } = req.params;
 
-  const user = await User.findById(userId).select('-password');
+  const user = await User.findById(userId).select('name bio skills profilePhoto portfolio avgRating totalReviews createdAt');
 
   if (!user) {
     throw new NotFoundError('User not found');
