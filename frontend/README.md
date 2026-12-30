@@ -1,8 +1,12 @@
 # GigFlow frontend
 
-React 19, Vite, React Router, Zustand, Axios and Tailwind CSS. The marketplace uses project-specific navigation, literal search, shareable filters, paginated listings, a proposal workflow and a two-role dashboard.
+React 19, Vite, React Router, Zustand, Axios and Tailwind CSS. The UI stores filters in the URL, paginates project listings and lets users manage their proposals and client projects from one account.
 
-For the isolated local demo (PowerShell), start the API using the [root README](../README.md), then:
+For the product walkthrough, architecture, security and local demo setup, see the [root README](../README.md). Try the [live public marketplace](https://trygigflow.vercel.app/gigs) without signing in.
+
+## Local preview
+
+Start the isolated API and seed the fictional demo from the root setup. In this directory:
 
 ```powershell
 npm ci
@@ -10,17 +14,21 @@ $env:VITE_API_URL='http://127.0.0.1:8019'
 npm run dev -- --host 127.0.0.1 --port 5179 --strictPort
 ```
 
+Open http://127.0.0.1:5179/gigs. The local API permits the local preview origin; the frontend sends cookies for authenticated requests. No token is saved in script-readable storage.
+
+## Checks
+
 ```sh
 npm test
 npm run lint
 npm run build
 ```
 
-Cookies carry authenticated sessions; no token is saved in script-readable storage. Configure the frontend API origin and backend CORS allowlist together. Production cross-site cookie delivery may require a same-site hosting arrangement; a local build is not a deployment.
+The six utility tests cover search highlighting, outdated responses, safe redirects, eligibility to bid on a closed project and analytics redaction. See the root [testing evidence](../README.md#testing-and-evidence) for the scope of local and live verification.
 
-## Same-origin production cookie configuration (recommended)
+## Production deployment
 
-The public frontend and an unrelated Render API hostname form a cross-site cookie context. Do not rely on third-party cookies. Before deploying, confirm that this is still your intended production project. The local Vercel configuration now places the API rewrite before the single-page app fallback:
+Vercel builds the SPA with `npm ci` and `npm run build` from this directory, publishing `dist`. The browser sends API requests to the same Vercel origin. Vercel forwards them to Render before applying the client-side routing fallback. The [checked-in Vercel configuration](vercel.json) is:
 
 ```json
 {
@@ -31,4 +39,16 @@ The public frontend and an unrelated Render API hostname form a cross-site cooki
 }
 ```
 
-The public https://trygigflow.vercel.app bundle was verified to reference this API host; the repository About link points to a different older deployment. Set frontend build variable `VITE_API_URL=/` so the browser calls same-origin /api routes; the direct backend origin remains supported for local development. Set backend `FRONTEND_URL=https://YOUR-FRONTEND-HOST`, `COOKIE_SAME_SITE=lax`, and `NODE_ENV=production`; keep the existing JWT secret private. The proxy must preserve Set-Cookie, Cookie and trusted Origin headers, and must not cache authenticated API responses. Verify registration, login, reload/me, proposal and logout in a clean browser that blocks third-party cookies before promoting the release. The production default is relative API paths. Explicit Vercel build variables take precedence, so remove any stale direct-host value or set it to /. This configuration exists only in the local Git working tree and has not been deployed.
+Set `VITE_API_URL=/` or leave it unset to use relative API paths. Remove stale explicit direct-host build variables; those override the default. Configure the matching backend:
+
+| Environment | Value |
+| --- | --- |
+| `FRONTEND_URL` | Exact deployed frontend origin, e.g. `https://trygigflow.vercel.app` |
+| `COOKIE_SAME_SITE` | `lax` |
+| `NODE_ENV` | `production` |
+
+Keep the backend JWT and database credentials in the backend host only. The proxy should preserve `Set-Cookie`, `Cookie` and trusted `Origin` headers and must not cache authenticated responses. Verify registration, login, reload/session restoration, proposal access and logout with an authorized test account before promoting future releases. Passing the build does not verify live authentication.
+
+## Public analytics
+
+Vercel Web Analytics runs only in production builds. The [sanitizer](src/utils/analytics.js) accepts anonymous public marketplace pageviews. It removes query parameters and fragments, replaces project IDs with a generic detail path, and excludes authentication, profile, dashboard and unknown routes. No custom events or individual project IDs are sent by this integration.
